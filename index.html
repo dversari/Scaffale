@@ -517,7 +517,7 @@ function vBook() {
   <div class="body" style="display:flex;flex-direction:column;gap:20px;padding-top:14px">
     ${dupB ? `<div class="hint">${ic('pin', 18)}<span>Già nel tuo archivio: <strong>${esc(long(dupB))}</strong></span></div>` : ''}
     <div style="display:grid;grid-template-columns:112px minmax(0,1fr);gap:18px;align-items:end">
-      <div class="cover bp">${M}${b.cover ? `<img src="${esc(b.cover)}" alt="" referrerpolicy="no-referrer">` : `<div class="k" style="font-size:9px">${esc(b.a)}</div><div style="font-family:var(--fh);font-weight:600;font-size:17px;line-height:1.05;overflow:hidden">${esc(b.t)}</div><div class="muted" style="font-size:9px;letter-spacing:.1em;text-transform:uppercase">${esc(b.p)}</div>`}</div>
+      <div class="cover bp"${detail ? ` data-a="coverMenu" data-v="${b.id}" role="button" aria-label="Cambia copertina" style="cursor:pointer"` : ''}>${M}${b.cover ? `<img src="${esc(b.cover)}" alt="" referrerpolicy="no-referrer">` : `<div class="k" style="font-size:9px">${esc(b.a)}</div><div style="font-family:var(--fh);font-weight:600;font-size:17px;line-height:1.05;overflow:hidden">${esc(b.t)}</div><div class="muted" style="font-size:9px;letter-spacing:.1em;text-transform:uppercase">${esc(b.p)}</div>`}${detail ? `<span style="position:absolute;right:4px;bottom:4px;width:26px;height:26px;border-radius:50%;background:rgba(29,31,32,.72);color:#f2f0eb;display:grid;place-items:center;pointer-events:none">${ic('cam', 15)}</span>` : ''}</div>
       <div style="display:flex;flex-direction:column;gap:4px;min-width:0"><h2 style="font-size:30px;line-height:1.02;text-wrap:balance;overflow-wrap:anywhere">${esc(b.t)}</h2><div style="font-size:16px">${esc(b.a)}</div></div>
     </div>
     <div class="facts">${[['Editore', b.p], ['Anno', b.y], ['Pagine', b.pg], ['ISBN', b.isbn]].map(([k, v]) => `<div><div class="k muted" style="font-size:10px;color:var(--n7)">${k}</div><div class="v">${esc(v || '—')}</div></div>`).join('')}</div>
@@ -528,7 +528,7 @@ function vBook() {
     </div>` : (detail && !b.mx ? `<div class="muted" style="font-size:13px">Genere, parole chiave e sinossi in arrivo…</div>` : '')}
     ${dupB ? '' : locBtn('Posizione', loc)}
     ${detail ? `<button class="btn" data-a="urlSheet" data-v="${b.id}">${ic('search', 18)}${b.syn ? 'Aggiorna la scheda da un sito web' : 'Prendi sinossi e genere da un sito web'}</button>` : ''}
-    ${detail ? `<button class="btn" data-a="setCover" data-v="${b.id}">${ic('cam', 18)}${b.cover ? 'Sostituisci la copertina con una foto' : 'Aggiungi la copertina con una foto'}</button>` : ''}
+    ${detail ? `<button class="btn" data-a="coverMenu" data-v="${b.id}">${ic('cam', 18)}${b.cover ? 'Cambia la copertina' : 'Aggiungi la copertina'}</button>` : ''}
   </div>
   <div class="bar">${detail ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" data-a="edit">${ic('pen', 18)}Modifica</button><button class="btn" data-a="remove">${ic('trash', 18)}Rimuovi</button></div>`
     : dupB ? `<button class="btn p bp" data-a="open" data-v="${dupB.id}">${M}Apri la scheda</button><button class="btn" data-a="scan">Scansiona un altro</button>`
@@ -748,6 +748,25 @@ function renderSheet() {
     <div class="muted" style="font-size:13px">${list.length === 1 ? '1 libro' : list.length + ' libri'}, nell'ordine dello scaffale</div></div>`;
     return;
   }
+  if (U.sheet === 'cover') {
+    const b = S.books.find(x => x.id === U.coverFor); if (!b) { el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="bd" data-a="closeSheet"></div><div class="sh"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="k">${esc(b.t)}</div><h3 style="font-size:28px">Copertina</h3></div><button class="btn g ic" data-a="closeSheet" aria-label="Chiudi" style="color:var(--text)">${ic('x')}</button></div>
+    <button class="btn p bp" data-a="pasteCover">${M}Incolla l'immagine copiata</button>
+    <div id="pasteBox" contenteditable="true" style="min-height:56px;border:2px dashed var(--n5, #b7b7ba);padding:12px;font-size:14px;color:var(--n7, #6b6b6e);-webkit-user-select:text;user-select:text;outline:none">Se il pulsante non funziona: tieni premuto qui e scegli «Incolla».</div>
+    <button class="btn" data-a="setCover" data-v="${b.id}">${ic('cam', 18)}Scatta o scegli dalle foto</button>
+    <p class="muted" style="margin:0;font-size:12px">Puoi copiare una copertina da Foto, da Safari (tieni premuto sull'immagine → Copia) o da un'altra app.</p></div>`;
+    const pb = el.querySelector('#pasteBox');
+    pb.addEventListener('focus', () => { if (!pb.dataset.c) { pb.dataset.c = 1; pb.textContent = ''; } });
+    pb.addEventListener('paste', async ev => {
+      ev.preventDefault(); const cd = ev.clipboardData; if (!cd) return;
+      const f = [...(cd.files || [])].find(x => x.type.startsWith('image/')) || [...(cd.items || [])].map(i => i.kind === 'file' && i.type.startsWith('image/') ? i.getAsFile() : null).find(Boolean);
+      if (f) return applyCover(b, f);
+      const html = cd.getData('text/html'), mm = html && html.match(/<img[^>]+src=["']([^"']+)/i), u = (mm && mm[1]) || cd.getData('text/uri-list') || cd.getData('text/plain');
+      if (u && /^(https?:|data:image)/.test(u.trim())) return coverFromUrl(b, u.trim());
+      toast('Negli appunti non c\'è un\'immagine');
+    });
+    return;
+  }
   if (U.sheet === 'url') {
     const b = S.books.find(x => x.id === U.urlFor); if (!b) { el.innerHTML = ''; return; }
     el.innerHTML = `<div class="bd" data-a="closeSheet"></div><div class="sh"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="font-size:26px">Dati da un sito web</h3><button class="btn g ic" data-a="closeSheet" aria-label="Chiudi" style="color:var(--text)">${ic('x')}</button></div>
@@ -864,6 +883,19 @@ const A = {
   nosyn: () => go('nosyn'),
   urlSheet: v => { U.urlFor = v; U.sheet = 'url'; renderSheet(); },
   setCover: v => { U.coverFor = v; $('#setCoverFile').click(); },
+  coverMenu: v => { U.coverFor = v; U.sheet = 'cover'; renderSheet(); },
+  pasteCover: async () => {
+    const b = S.books.find(x => x.id === U.coverFor); if (!b) return;
+    if (!navigator.clipboard || !navigator.clipboard.read) { toast('Tieni premuto nel riquadro e scegli «Incolla»'); return; }
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const ty = it.types.find(t => t.startsWith('image/'));
+        if (ty) return applyCover(b, await it.getType(ty));
+        for (const t of ['text/uri-list', 'text/plain']) if (it.types.includes(t)) { const u = (await (await it.getType(t)).text()).trim(); if (/^(https?:|data:image)/.test(u)) return coverFromUrl(b, u); }
+      }
+      toast('Negli appunti non c\'è un\'immagine');
+    } catch (e) { toast('Incollare non è permesso: tieni premuto nel riquadro e scegli «Incolla»'); }
+  },
   dups: () => { U.dupSel = new Set(); go('dups'); },
   dupToggle: v => { const s = U.dupSel; s.has(v) ? s.delete(v) : s.add(v); render(); },
   dupKeepFirst: v => { const g = dupGroups()[+v]; if (!g) return; g.items.forEach((b, i) => i ? U.dupSel.add(b.id) : U.dupSel.delete(b.id)); render(); },
@@ -971,15 +1003,25 @@ async function readCover(img) {
   if (m) { try { const o = JSON.parse(m[0]); if (o.titolo) return o; } catch (e) {} }
   throw new Error('non riesco a leggere il titolo dalla foto');
 }
+async function applyCover(b, file) {
+  try {
+    const th = await thumb(file), col = await dominant(th);
+    b.cover = th; if (col) { b.col = col; b.colSrc = 'foto'; }
+    save(); if (U.sheet === 'cover') U.sheet = null; renderSheet(); render(); toast('Copertina aggiornata: ' + b.t);
+  } catch (err) { toast('Non riesco a leggere l\'immagine'); }
+}
+async function coverFromUrl(b, u) {
+  try {
+    const r = await fetch(u.startsWith('data:') ? u : `https://wsrv.nl/?url=${encodeURIComponent(u)}&w=400&h=400&fit=inside&output=jpg`);
+    if (!r.ok) throw 0; const bl = await r.blob(); if (!bl.type.startsWith('image/')) throw 0;
+    return applyCover(b, bl);
+  } catch (e) { toast('Non riesco a scaricare l\'immagine copiata'); }
+}
 $('#setCoverFile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   const b = S.books.find(x => x.id === U.coverFor);
   if (!file || !b) return;
-  try {
-    const th = await thumb(file), col = await dominant(th);
-    b.cover = th; if (col) { b.col = col; b.colSrc = 'foto'; }
-    save(); render(); toast('Copertina aggiunta: ' + b.t);
-  } catch (err) { toast('Non riesco a leggere la foto'); }
+  applyCover(b, file);
 });
 $('#coverFile').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
