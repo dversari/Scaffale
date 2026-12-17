@@ -264,6 +264,13 @@ function addBooks(list, loc) {
   S.books = [...added, ...S.books]; S.lastLoc = { ...loc }; save(); enrich();
   return added;
 }
+const dayOf = d => new Date(d).toLocaleDateString('sv');
+function lastDay() {
+  const days = S.books.filter(b => b.added && !isNaN(new Date(b.added))).map(b => dayOf(b.added)).sort(), d = days[days.length - 1];
+  if (!d) return null;
+  const all = S.books.filter(b => b.added && !isNaN(new Date(b.added)) && dayOf(b.added) === d);
+  return { label: d === dayOf(Date.now()) ? 'oggi' : 'il ' + d.slice(8) + '/' + d.slice(5, 7), all, todo: all.filter(b => b.room !== 'Da collocare') };
+}
 const isNew = b => b.added && Date.now() - new Date(b.added).getTime() < 36e5;
 
 /* ——— dorsi: colore dalla copertina, misure da pagine o dimensioni ——— */
@@ -791,6 +798,7 @@ function renderSheet() {
       <button class="menu" data-a="nosyn">${ic('search')}<span style="flex:1">Libri senza sinossi</span><span class="muted" style="font-size:13px">${S.books.filter(b => !b.syn).length}</span></button>
       <button class="menu" data-a="nocover">${ic('cam')}<span style="flex:1">Libri senza copertina</span><span class="muted" style="font-size:13px">${S.books.filter(b => !b.cover).length}</span></button>
       <button class="menu" data-a="dups">${ic('search')}<span style="flex:1">Cerca duplicati</span><span class="muted" style="font-size:13px">${(n => n ? (n === 1 ? '1 gruppo' : n + ' gruppi') : 'nessuno')(dupGroups().length)}</span></button>
+      ${(L => L && L.todo.length ? `<button class="menu" data-a="unplaceDay">${ic('up')}<span style="flex:1">Sposta in «Da collocare» i libri inseriti ${L.label}</span><span class="muted" style="font-size:13px">${L.todo.length}</span></button>` : '')(lastDay())}
       <button class="menu" data-a="csv">${ic('down')}<span style="flex:1">Esporta in CSV</span><span class="muted" style="font-size:13px">per Excel o Numbers</span></button>
       <button class="menu" data-a="backup">${ic('down')}<span style="flex:1">Salva un backup</span><span class="muted" style="font-size:13px">file .json</span></button>
       <button class="menu" data-a="restore">${ic('up')}<span style="flex:1">Ripristina un backup</span></button>
@@ -905,6 +913,15 @@ const A = {
     if (!confirm(`Eliminare definitivamente ${list.length === 1 ? '«' + list[0].t + '»' : list.length + ' libri'} dall'archivio? Non si può annullare.`)) return;
     S.books = S.books.filter(b => !ids.includes(b.id)); save(); U.dupSel = new Set(); render();
     toast(list.length === 1 ? 'Eliminato 1 libro' : 'Eliminati ' + list.length + ' libri');
+  },
+  unplaceDay: () => {
+    const L = lastDay(), n = L ? L.todo.length : 0;
+    if (!n) return;
+    if (!confirm(`Spostare in «Da collocare» ${n === 1 ? '«' + L.todo[0].t + '», inserito' : 'i ' + n + ' libri inseriti'} ${L.label}? La collocazione attuale andrà persa.`)) return;
+    L.todo.forEach(b => { b.room = 'Da collocare'; b.shelf = 'A'; b.level = 1; delete b.pos; });
+    if (!S.rooms.includes('Da collocare')) S.rooms.push('Da collocare');
+    save(); U.sheet = null; renderSheet(); render();
+    toast(n === 1 ? '1 libro in Da collocare' : n + ' libri in Da collocare');
   },
   csv: () => {
     const h = ['Titolo', 'Autore', 'Editore', 'Anno', 'Pagine', 'ISBN', 'Stanza', 'Scaffale', 'Ripiano', 'Aggiunto il', 'Genere', 'Parole chiave', 'Sinossi'];
