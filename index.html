@@ -584,7 +584,7 @@ async function shrink(file) {
 async function readShelf(img) {
   const cat = S.books.map(b => `${b.id}|${b.t}|${b.a}`).join('\n');
   const body = {
-    model: 'claude-sonnet-5-5', max_tokens: 4096,
+    model: 'claude-sonnet-5-6', max_tokens: 8192,
     tools: [{ name: 'dorsi', description: 'Libri visibili nella foto, da sinistra a destra.', input_schema: { type: 'object', required: ['libri'], properties: { libri: { type: 'array', items: { type: 'object', required: ['titolo', 'certezza'], properties: {
       id: { type: ['string', 'null'], description: 'id del catalogo se il libro è nel catalogo, altrimenti null' },
       titolo: { type: 'string' }, autore: { type: 'string' }, editore: { type: 'string', description: 'editore se leggibile sul dorso' }, certezza: { type: 'string', enum: ['alta', 'media', 'bassa'] } } } } } } }],
@@ -989,7 +989,7 @@ $('#importFile').addEventListener('change', async e => {
   } catch (err) { alert('File di backup non valido.'); }
 });
 async function readIsbn(img) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': getKey(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 200, messages: [{ role: 'user', content: [
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': getKey(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: 'claude-sonnet-5-6', max_tokens: 1024, messages: [{ role: 'user', content: [
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.split(',')[1] } },
     { type: 'text', text: "Nella foto c'è un libro o una sua pagina con un codice ISBN stampato (retro, risvolto o pagina del copyright). Rispondi solo con l'ISBN, cifre e trattini come stampati, senza altro testo. Se ce ne sono più di uno, scegli quello dell'edizione cartacea in brossura o rilegata. Se non c'è nessun ISBN leggibile, rispondi NESSUNO." }] }] }) });
   const j = await r.json().catch(() => ({}));
@@ -1008,7 +1008,7 @@ async function thumb(file) {
 }
 async function readCover(img) {
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': getKey(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({
-    model: 'claude-sonnet-5-5', max_tokens: 1024, tool_choice: { type: 'auto' },
+    model: 'claude-sonnet-5-6', max_tokens: 2048, tool_choice: { type: 'auto' },
     tools: [{ name: 'libro', description: 'Dati del libro letti dalla foto.', input_schema: { type: 'object', required: ['titolo'], properties: { titolo: { type: 'string' }, sottotitolo: { type: 'string' }, autore: { type: 'string', description: 'Nome Cognome; più autori separati da virgola' }, editore: { type: 'string' }, anno: { type: 'string' }, collana: { type: 'string' }, isbn: { type: 'string', description: 'solo se visibile' } } } }],
     messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.split(',')[1] } },
       { type: 'text', text: "È la foto della copertina (o del frontespizio o del dorso) di un libro. Leggi tutte le informazioni visibili: titolo, sottotitolo, autore, editore, anno, collana, ISBN. Non inventare: lascia vuoto ciò che non si legge. Rispondi solo chiamando lo strumento libro." }] }] }) });
